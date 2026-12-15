@@ -13,6 +13,7 @@ class Register extends Component
     public string $email = '';
     public string $name = '';
     public string $password = '';
+    public string $password_confirmation = '';
 
 
     public function register(): void
@@ -20,7 +21,7 @@ class Register extends Component
         $cridentials = $this->validate([
             'name' => ['required', 'string', 'max:200', 'min:3'],
             'email' => ['required', 'string', 'email', 'max:200', 'min:3', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8', 'max:100', 'confirmed:passwordConfirmation'],
+            'password' => ['required', 'string', 'min:8', 'max:100', 'confirmed'],
 
         ]);
 

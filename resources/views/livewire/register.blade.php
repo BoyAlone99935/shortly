@@ -62,7 +62,7 @@
             <input
                 id="reg-password-confirm"
                 type="password"
-                wire:model="passwordConfirmation"
+                wire:model="password_confirmation"
                 autocomplete="new-password"
                 placeholder="Repeat your password"
                 class="h-11 w-full rounded-xl border border-line bg-cream px-3.5 text-sm text-ink placeholder:text-muted/75 transition-all focus:border-terracotta focus:bg-ivory focus:ring-4 focus:ring-terracotta-soft focus:outline-none"
