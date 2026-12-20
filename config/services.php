@@ -39,4 +39,8 @@ return [
         'secret' => env('CRON_SECRET'),
     ],
 
+    'cadence' => [
+        'heartbeat_url' => env('CADENCE_HEARTBEAT_URL'),
+    ],
+
 ];

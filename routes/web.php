@@ -7,6 +7,7 @@ use App\Livewire\Login;
 use App\Livewire\Register;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'welcome')->name('home');
@@ -37,16 +38,44 @@ Route::get('/cron/queue/{token}', function (string $token) {
     $secret = (string) config('services.cron.secret');
     abort_if($secret === '' || ! hash_equals($secret, $token), 403);
 
-    Artisan::call('queue:work', [
-        'connection'        => 'database',
-        '--stop-when-empty' => true,
-        '--tries'           => 3,
-        '--max-time'        => 25,
-    ]);
-    $queueOutput = trim(Artisan::output());
+    $hbUrl = rtrim((string) config('services.cadence.heartbeat_url'), '/');
+    if ($hbUrl !== '') {
+        try {
+            Http::timeout(4)->get("{$hbUrl}/start");
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
 
-    Artisan::call('schedule:run');
-    $scheduleOutput = trim(Artisan::output());
+    try {
+        Artisan::call('queue:work', [
+            'connection'        => 'database',
+            '--stop-when-empty' => true,
+            '--tries'           => 3,
+            '--max-time'        => 25,
+        ]);
+        $queueOutput = trim(Artisan::output());
+
+        Artisan::call('schedule:run');
+        $scheduleOutput = trim(Artisan::output());
+
+        if ($hbUrl !== '') {
+            try {
+                Http::timeout(4)->get($hbUrl);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+    } catch (\Throwable $e) {
+        if ($hbUrl !== '') {
+            try {
+                Http::timeout(4)->withBody($e->getMessage(), 'text/plain')->post("{$hbUrl}/fail");
+            } catch (\Throwable) {
+            }
+        }
+
+        throw $e;
+    }
 
     return response()->json([
         'ok'              => true,
