@@ -39,10 +39,13 @@ Route::get('/cron/queue/{token}', function (string $token) {
     abort_if($secret === '' || ! hash_equals($secret, $token), 403);
 
     $hbUrl = rtrim((string) config('services.cadence.heartbeat_url'), '/');
+    $hbStatus = 'skipped (CADENCE_HEARTBEAT_URL empty)';
     if ($hbUrl !== '') {
         try {
-            Http::timeout(4)->get("{$hbUrl}/start");
+            $startRes = Http::withUserAgent('ShortlyCron/1.0')->timeout(5)->get("{$hbUrl}/start");
+            $hbStatus = 'start=' . $startRes->status();
         } catch (\Throwable $e) {
+            $hbStatus = 'start_err=' . $e->getMessage();
             report($e);
         }
     }
@@ -61,15 +64,17 @@ Route::get('/cron/queue/{token}', function (string $token) {
 
         if ($hbUrl !== '') {
             try {
-                Http::timeout(4)->get($hbUrl);
+                $pingRes = Http::withUserAgent('ShortlyCron/1.0')->timeout(5)->get($hbUrl);
+                $hbStatus .= ' ping=' . $pingRes->status();
             } catch (\Throwable $e) {
+                $hbStatus .= ' ping_err=' . $e->getMessage();
                 report($e);
             }
         }
     } catch (\Throwable $e) {
         if ($hbUrl !== '') {
             try {
-                Http::timeout(4)->withBody($e->getMessage(), 'text/plain')->post("{$hbUrl}/fail");
+                Http::withUserAgent('ShortlyCron/1.0')->timeout(5)->withBody($e->getMessage(), 'text/plain')->post("{$hbUrl}/fail");
             } catch (\Throwable) {
             }
         }
@@ -78,10 +83,11 @@ Route::get('/cron/queue/{token}', function (string $token) {
     }
 
     return response()->json([
-        'ok'              => true,
-        'queue_output'    => $queueOutput,
-        'schedule_output' => $scheduleOutput,
-        'ran_at'          => now()->toIso8601String(),
+        'ok'               => true,
+        'heartbeat_status' => $hbStatus,
+        'queue_output'     => $queueOutput,
+        'schedule_output'  => $scheduleOutput,
+        'ran_at'           => now()->toIso8601String(),
     ]);
 })->name('cron.queue');
 
